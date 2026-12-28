@@ -36,12 +36,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       const data = z.object({ email, password: z.string().max(200) }).parse(input);
       await rateLimit(`login:${ip}:${data.email}`, 10, 15);
 
-      // Temporary owner account for Vercel Preview only. Credentials must be
-      // configured as environment variables and are never stored in source code.
+      // Temporary local-development admin. Credentials must be configured
+      // in .env.local and are never stored in source code.
       const previewEmail = process.env.PREVIEW_ADMIN_EMAIL?.trim().toLowerCase();
       const previewPassword = process.env.PREVIEW_ADMIN_PASSWORD;
       if (
-        process.env.VERCEL_ENV === "preview" &&
+        process.env.NODE_ENV === "development" &&
         previewEmail &&
         previewPassword &&
         data.email === previewEmail &&
