@@ -35,6 +35,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     } else if (action === "login") {
       const data = z.object({ email, password: z.string().max(200) }).parse(input);
       await rateLimit(`login:${ip}:${data.email}`, 10, 15);
+
+      // Temporary local-development admin. Credentials must be configured
+      // in .env.local and are never stored in source code.
+      const previewEmail = process.env.PREVIEW_ADMIN_EMAIL?.trim().toLowerCase();
+      const previewPassword = process.env.PREVIEW_ADMIN_PASSWORD;
+      if (
+        process.env.NODE_ENV === "development" &&
+        previewEmail &&
+        previewPassword &&
+        data.email === previewEmail &&
+        data.password === previewPassword
+      ) {
+        const [previewUser] = await sql`select id from users where email = ${previewEmail}`;
+        if (!previewUser) {
+          const id = await createUser(previewEmail, previewPassword, "Admin Preview");
+          await startSession(id, agent);
+          return Response.json({ ok: true });
+        }
+      }
+
       const [u] = await sql`select id, password_hash from users where email = ${data.email}`;
       if (!u || !(await verifyPassword(data.password, u.password_hash))) throw new AppError("Email atau password salah.", 401);
       await startSession(u.id, agent);
